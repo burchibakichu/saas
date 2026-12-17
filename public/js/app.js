@@ -7,7 +7,8 @@ async function api(u, o) {
   return d;
 }
 const say = (t) => { const m = $('.msg'); if (m) m.textContent = t; };
-const rows = (l) => l.map((x) => h('a', { class: 'row item', href: '/listing?id=' + x.id },
+const slug = (x) => x.id + '-' + String(x.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+const rows = (l) => l.map((x) => h('a', { class: 'row item', href: '/software/' + slug(x) },
   h('div', {}, h('h3', { text: x.name }), h('p', { text: x.tagline + ' · ' + x.company })),
   h('div', { class: 'meta' }, h('span', { text: x.category }), h('strong', { text: x.price }))));
 
@@ -49,7 +50,37 @@ const pages = {
       $('#name').textContent = l.name; $('#tagline').textContent = l.tagline; $('#cat').textContent = l.category;
       $('#price').textContent = l.price; $('#company').textContent = l.company; $('#desc').textContent = l.description;
       if (l.website_url) { const a = $('#site'); a.href = l.website_url; a.hidden = false; }
+      const f = $('#contact'), lid = String(l.id);
+      f.listing_id.value = lid; $('#contact-box').hidden = false;
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault(); say('Sending…');
+        try { await api('/api/inquiries', { method: 'POST', body: Object.fromEntries(new FormData(f)) }); f.reset(); f.listing_id.value = lid; say('Message sent. The seller will reply by email.'); }
+        catch (x) { say(x.message); }
+      });
     } catch (e) { $('#name').textContent = 'Listing not found'; $('#tagline').textContent = e.message; }
+  },
+  async ssr() {
+    const f = $('#contact'), lid = document.body.dataset.id;
+    f.listing_id.value = lid;
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); say('Sending…');
+      try { await api('/api/inquiries', { method: 'POST', body: Object.fromEntries(new FormData(f)) }); f.reset(); f.listing_id.value = lid; say('Message sent. The seller will reply by email.'); }
+      catch (x) { say(x.message); }
+    });
+  },
+  async admin(me) {
+    if (!me) { location.href = '/login'; return; }
+    const load = async () => {
+      try {
+        const d = await api('/api/admin');
+        $('#queue').replaceChildren(...(d.listings.length ? d.listings.map((x) => {
+          const act = (st, label) => { const b = h('button', { class: 'btn small', type: 'button', text: label }); b.onclick = async () => { await api('/api/admin?id=' + x.id + '&status=' + st, { method: 'PATCH' }); load(); }; return b; };
+          return h('div', { class: 'row item' }, h('div', {}, h('h3', { text: x.name }), h('p', { text: x.tagline }), h('p', { class: 'note', text: x.company + ' · ' + x.category + ' · ' + x.price }), h('p', { text: x.description })),
+            h('div', { class: 'meta' }, act('approved', 'Approve'), act('rejected', 'Reject')));
+        }) : [h('p', { text: 'Nothing waiting for review.' })]));
+      } catch (e) { say(e.message); }
+    };
+    load();
   },
   async auth() {
     const a = $('#auth');
@@ -64,19 +95,45 @@ const pages = {
     $('#who').textContent = me.company;
     const load = async () => {
       const d = await api('/api/listings?mine=1');
-      $('#mine').replaceChildren(...(d.listings.length ? d.listings.map((x) => {
-        const b = h('button', { class: 'btn small', type: 'button', text: 'Remove' });
+      const list = d.listings;
+      if ($('#stat-total')) {
+        $('#stat-total').textContent = list.length;
+        $('#stat-live').textContent = list.filter((x) => x.status === 'approved').length;
+        $('#stat-pending').textContent = list.filter((x) => x.status === 'pending').length;
+      }
+      $('#mine').replaceChildren(...(list.length ? list.map((x) => {
+        const b = h('button', { class: 'btn ghost small', type: 'button', text: 'Remove' });
         b.onclick = async () => { if (confirm('Remove this listing?')) { await api('/api/listings?id=' + x.id, { method: 'DELETE' }); load(); } };
-        return h('div', { class: 'row item' }, h('div', {}, h('a', { href: '/listing?id=' + x.id, text: x.name }), h('p', { text: x.category + ' · ' + x.price + ' · ' + x.status })), b);
-      }) : [h('p', { text: 'No listings yet. Add your first one below.' })]));
+        const view = x.status === 'approved' ? [h('a', { class: 'btn small', href: '/software/' + slug(x), text: 'View' })] : [];
+        return h('div', { class: 'row item' },
+          h('div', {},
+            h('a', { href: '/software/' + slug(x), text: x.name }),
+            h('span', { class: 'badge badge-' + x.status, text: x.status }),
+            h('p', { class: 'note', text: x.category + ' · ' + x.price })),
+          h('div', { class: 'row-actions' }, ...view, b));
+      }) : [h('p', { class: 'note', text: 'No listings yet. Add your first one using the form.' })]));
     };
     const f = $('#add');
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); say('Saving…');
-      try { await api('/api/listings', { method: 'POST', body: Object.fromEntries(new FormData(f)) }); f.reset(); say('Listing published.'); load(); }
+      try { await api('/api/listings', { method: 'POST', body: Object.fromEntries(new FormData(f)) }); f.reset(); say('Submitted for review. It goes live once approved.'); load(); }
       catch (x) { say(x.message); }
     });
     load();
+    const inbox = async () => {
+      const d = await api('/api/inquiries'), n = d.inquiries.filter((x) => !x.is_read).length;
+      $('#inbox-count').textContent = n ? ' (' + n + ' new)' : '';
+      if ($('#stat-unread')) $('#stat-unread').textContent = n;
+      $('#inbox').replaceChildren(...(d.inquiries.length ? d.inquiries.map((x) => {
+        const reply = h('a', { class: 'btn small', href: 'mailto:' + encodeURIComponent(x.email).replace('%40', '@') + '?subject=' + encodeURIComponent('Re: ' + x.listing_name), text: 'Reply by email' });
+        const kids = [reply];
+        if (!x.is_read) { const b = h('button', { class: 'btn ghost small', type: 'button', text: 'Mark as read' }); b.onclick = async () => { await api('/api/inquiries?id=' + x.id, { method: 'PATCH' }); inbox(); }; kids.push(b); }
+        return h('div', { class: 'row item' + (x.is_read ? '' : ' unread') },
+          h('div', {}, h('h3', { text: x.name + ' about ' + x.listing_name }), h('p', { text: x.message }), h('p', { class: 'note', text: x.email + ' · ' + new Date(x.created_at).toLocaleString() })),
+          h('div', { class: 'meta' }, ...kids));
+      }) : [h('p', { class: 'note', text: 'No messages yet. Buyers can message you from your listing pages.' })]));
+    };
+    inbox().catch((e) => say(e.message));
   }
 };
 nav().then((me) => pages[document.body.dataset.page]?.(me));

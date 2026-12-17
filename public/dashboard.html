@@ -1,12 +1,59 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Seller Dashboard | Softshelf</title><meta name="description" content="Manage your software listings on Softshelf."><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="canonical" href="https://saas-eight-pink-79.vercel.app/dashboard"><meta name="robots" content="noindex, nofollow"><meta property="og:type" content="website"><meta property="og:title" content="Seller Dashboard | Softshelf"><meta property="og:description" content="Manage your software listings on Softshelf."><meta property="og:url" content="https://saas-eight-pink-79.vercel.app/dashboard"><meta name="theme-color" content="#0e1b3a"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600&display=swap"><link rel="stylesheet" href="/css/styles.css"><link rel="stylesheet" href="/css/market.css"></head>
 <body data-page="dashboard"><a class="skip" href="#main">Skip to content</a><header><a class="logo" href="/">Softshelf</a><nav aria-label="Main"><a href="/browse">Browse</a><span id="nav-auth"></span></nav></header>
-<main id="main"><section class="stop hero"><h1>Welcome, <span id="who"></span></h1></section>
-<section class="stop"><h2>Your listings</h2><div id="mine"></div></section>
-<section class="stop"><h2>Add software</h2>
-<form class="stack" id="add"><label>Software name<input name="name" required maxlength="80"></label>
-<label>One-line summary<input name="tagline" required maxlength="140"></label>
-<label>Category<select name="category" required><option value="Productivity">Productivity</option><option value="Finance">Finance</option><option value="Marketing">Marketing</option><option value="Developer tools">Developer tools</option><option value="HR &amp; hiring">HR &amp; hiring</option><option value="Design">Design</option><option value="Sales &amp; CRM">Sales &amp; CRM</option><option value="Other">Other</option></select></label>
-<label>Price (e.g. $12 per user/month, or Free)<input name="price" required maxlength="40"></label>
-<label>Website (optional)<input type="url" name="website_url" placeholder="https://"></label>
-<label>Description<textarea name="description" rows="6" required minlength="20" maxlength="3000"></textarea></label>
-<button class="btn" type="submit">Publish listing</button></form><p class="msg" role="status"></p></section></main><footer><div><a class="logo" href="/">Softshelf</a><p>The marketplace for business software.</p></div><nav aria-label="Explore"><strong>Explore</strong><ul><li><a href="/browse">Browse software</a></li><li><a href="/join">List your software</a></li><li><a href="/login">Seller log in</a></li></ul></nav></footer><script src="/js/app.js" defer></script></body></html>
+<main id="main" class="dash">
+  <section class="dash-top">
+    <div class="dash-head">
+      <div>
+        <p class="kicker">Seller Dashboard</p>
+        <h1>Welcome, <span id="who"></span></h1>
+      </div>
+      <div class="dash-actions">
+        <a class="btn ghost small" href="/browse">View marketplace</a>
+        <a class="btn small" href="#add-panel">+ Add software</a>
+      </div>
+    </div>
+    <div class="stats" aria-label="Overview">
+      <div class="stat"><span class="stat-lbl">Total listings</span><strong class="stat-val" id="stat-total">—</strong></div>
+      <div class="stat"><span class="stat-lbl">Live</span><strong class="stat-val stat-live" id="stat-live">—</strong></div>
+      <div class="stat"><span class="stat-lbl">Pending review</span><strong class="stat-val stat-pend" id="stat-pending">—</strong></div>
+      <div class="stat"><span class="stat-lbl">Unread messages</span><strong class="stat-val" id="stat-unread">—</strong></div>
+    </div>
+  </section>
+
+  <div class="dash-grid">
+    <div class="dash-main">
+      <section class="panel" aria-labelledby="listings-h">
+        <div class="panel-head">
+          <h2 id="listings-h">Your listings</h2>
+        </div>
+        <div id="mine"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="inbox-h">
+        <div class="panel-head">
+          <h2 id="inbox-h">Inbox<span id="inbox-count"></span></h2>
+        </div>
+        <div id="inbox"></div>
+      </section>
+    </div>
+
+    <aside class="panel dash-side" id="add-panel" aria-labelledby="add-h">
+      <div class="panel-head">
+        <h2 id="add-h">Add software</h2>
+      </div>
+      <form class="stack" id="add">
+        <label>Software name<input name="name" required maxlength="80" placeholder="e.g. TrackFlow"></label>
+        <label>One-line summary<input name="tagline" required maxlength="140" placeholder="Short pitch shown in search results"></label>
+        <div class="form-2">
+          <label>Category<select name="category" required><option value="Productivity">Productivity</option><option value="Finance">Finance</option><option value="Marketing">Marketing</option><option value="Developer tools">Developer tools</option><option value="HR &amp; hiring">HR &amp; hiring</option><option value="Design">Design</option><option value="Sales &amp; CRM">Sales &amp; CRM</option><option value="Other">Other</option></select></label>
+          <label>Price<input name="price" required maxlength="40" placeholder="e.g. ₹999/mo or Free"></label>
+        </div>
+        <label>Website (optional)<input type="url" name="website_url" placeholder="https://"></label>
+        <label>Description<textarea name="description" rows="5" required minlength="20" maxlength="3000" placeholder="Describe key features, who it is for, and what is included."></textarea></label>
+        <button class="btn" type="submit">Publish listing</button>
+      </form>
+      <p class="msg" role="status"></p>
+    </aside>
+  </div>
+</main>
+<footer><div><a class="logo" href="/">Softshelf</a><p>The marketplace for business software.</p></div><nav aria-label="Explore"><strong>Explore</strong><ul><li><a href="/browse">Browse software</a></li><li><a href="/join">List your software</a></li><li><a href="/login">Seller log in</a></li></ul></nav></footer><script src="/js/app.js" defer></script></body></html>
