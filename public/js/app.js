@@ -102,9 +102,38 @@ const pages = {
     $('#who').textContent = me.company;
     const f = $('#add'), title = $('#add-h'), btn = $('#save-btn'), cancel = $('#cancel-edit');
     let editId = null;
+    const syncPrice = () => {
+      const free = f.price_period.value === 'Free';
+      f.price_amount.disabled = free;
+      f.price_currency.disabled = free;
+      f.price_amount.required = !free;
+      if (free) f.price_amount.value = '';
+    };
+    const formatPrice = () => {
+      if (f.price_period.value === 'Free' || Number(f.price_amount.value) === 0) return 'Free';
+      return f.price_currency.value + f.price_amount.value.trim() + f.price_period.value;
+    };
+    const fillPrice = (val) => {
+      const s = String(val || '').trim();
+      if (/^free$/i.test(s)) { f.price_period.value = 'Free'; syncPrice(); return; }
+      const m = s.match(/^([₹$€£])\s*([0-9]+(?:\.[0-9]+)?)\s*(\/mo|\/yr|\s*one-time)?$/i);
+      if (m) {
+        f.price_currency.value = m[1];
+        f.price_amount.value = m[2];
+        const per = (m[3] || '/mo').toLowerCase();
+        f.price_period.value = per.includes('one-time') ? ' one-time' : per;
+      } else {
+        f.price_currency.value = '₹';
+        f.price_amount.value = s.replace(/[^0-9.]/g, '') || '';
+        f.price_period.value = /yr|year/i.test(s) ? '/yr' : /one/i.test(s) ? ' one-time' : '/mo';
+      }
+      syncPrice();
+    };
+    f.price_period.addEventListener('change', syncPrice);
     const resetMode = () => {
       editId = null;
       f.reset();
+      syncPrice();
       if (title) title.textContent = 'Add software';
       if (btn) btn.textContent = 'Publish listing';
       if (cancel) cancel.hidden = true;
@@ -123,7 +152,7 @@ const pages = {
         ed.onclick = () => {
           editId = x.id;
           f.name.value = x.name; f.tagline.value = x.tagline || ''; f.category.value = x.category;
-          f.price.value = x.price; f.website_url.value = x.website_url || ''; f.description.value = x.description || '';
+          fillPrice(x.price); f.website_url.value = x.website_url || ''; f.description.value = x.description || '';
           if (title) title.textContent = 'Edit software';
           if (btn) btn.textContent = 'Save changes';
           if (cancel) cancel.hidden = false;
@@ -144,13 +173,16 @@ const pages = {
     };
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); say('Saving…');
+      const body = Object.fromEntries(new FormData(f));
+      body.price = formatPrice();
+      delete body.price_currency; delete body.price_amount; delete body.price_period;
       try {
         if (editId) {
-          await api('/api/listings?id=' + editId, { method: 'PATCH', body: Object.fromEntries(new FormData(f)) });
+          await api('/api/listings?id=' + editId, { method: 'PATCH', body });
           resetMode();
           say('Listing updated.');
         } else {
-          await api('/api/listings', { method: 'POST', body: Object.fromEntries(new FormData(f)) });
+          await api('/api/listings', { method: 'POST', body });
           resetMode();
           say('Submitted for review. It goes live once approved.');
         }
