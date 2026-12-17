@@ -1,0 +1,8 @@
+# DEMO ONLY: Disallows all search engines while hosted as a Vercel demo.
+# When launching on your real domain, replace these two lines with:
+#   User-agent: *
+#   Allow: /
+#   Disallow: /api/
+#   Sitemap: https://your-real-domain.com/sitemap.xml
+User-agent: *
+Disallow: /
