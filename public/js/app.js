@@ -8,8 +8,14 @@ async function api(u, o) {
 }
 const say = (t) => { const m = $('.msg'); if (m) m.textContent = t; };
 const slug = (x) => x.id + '-' + String(x.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+const icon = (name, lg) => {
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean);
+  const t = (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase();
+  const c = [...String(name || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 4;
+  return h('span', { class: 'app-icon' + (lg ? ' lg' : '') + ' ic-' + c, 'aria-hidden': 'true', text: t });
+};
 const rows = (l) => l.map((x) => h('a', { class: 'row item', href: '/software/' + slug(x) },
-  h('div', {}, h('h3', { text: x.name }), h('p', { text: x.tagline + ' · ' + x.company })),
+  h('div', { class: 'app-head' }, icon(x.name), h('div', {}, h('h3', { text: x.name }), h('p', { text: x.tagline + ' · ' + x.company }))),
   h('div', { class: 'meta' }, h('span', { text: x.category }), h('strong', { text: x.price }))));
 
 async function nav() {
@@ -47,7 +53,8 @@ const pages = {
     try {
       const { listing: l } = await api('/api/listings?id=' + encodeURIComponent(new URLSearchParams(location.search).get('id') || ''));
       document.title = l.name + ' | Softshelf';
-      $('#name').textContent = l.name; $('#tagline').textContent = l.tagline; $('#cat').textContent = l.category;
+      $('#name').replaceChildren(icon(l.name, true), document.createTextNode(' ' + l.name));
+      $('#name').classList.add('app-head'); $('#tagline').textContent = l.tagline; $('#cat').textContent = l.category;
       $('#price').textContent = l.price; $('#company').textContent = l.company; $('#desc').textContent = l.description;
       if (l.website_url) { const a = $('#site'); a.href = l.website_url; a.hidden = false; }
       const f = $('#contact'), lid = String(l.id);
@@ -93,6 +100,16 @@ const pages = {
   async dashboard(me) {
     if (!me) { location.href = '/login'; return; }
     $('#who').textContent = me.company;
+    const f = $('#add'), title = $('#add-h'), btn = $('#save-btn'), cancel = $('#cancel-edit');
+    let editId = null;
+    const resetMode = () => {
+      editId = null;
+      f.reset();
+      if (title) title.textContent = 'Add software';
+      if (btn) btn.textContent = 'Publish listing';
+      if (cancel) cancel.hidden = true;
+    };
+    if (cancel) cancel.addEventListener('click', () => { resetMode(); say(''); });
     const load = async () => {
       const d = await api('/api/listings?mine=1');
       const list = d.listings;
@@ -102,22 +119,43 @@ const pages = {
         $('#stat-pending').textContent = list.filter((x) => x.status === 'pending').length;
       }
       $('#mine').replaceChildren(...(list.length ? list.map((x) => {
+        const ed = h('button', { class: 'btn ghost small', type: 'button', text: 'Edit' });
+        ed.onclick = () => {
+          editId = x.id;
+          f.name.value = x.name; f.tagline.value = x.tagline || ''; f.category.value = x.category;
+          f.price.value = x.price; f.website_url.value = x.website_url || ''; f.description.value = x.description || '';
+          if (title) title.textContent = 'Edit software';
+          if (btn) btn.textContent = 'Save changes';
+          if (cancel) cancel.hidden = false;
+          say('');
+          $('#add-panel')?.scrollIntoView({ behavior: 'smooth' });
+        };
         const b = h('button', { class: 'btn ghost small', type: 'button', text: 'Remove' });
-        b.onclick = async () => { if (confirm('Remove this listing?')) { await api('/api/listings?id=' + x.id, { method: 'DELETE' }); load(); } };
+        b.onclick = async () => { if (confirm('Remove this listing?')) { await api('/api/listings?id=' + x.id, { method: 'DELETE' }); if (editId === x.id) resetMode(); load(); } };
         const view = x.status === 'approved' ? [h('a', { class: 'btn small', href: '/software/' + slug(x), text: 'View' })] : [];
         return h('div', { class: 'row item' },
-          h('div', {},
-            h('a', { href: '/software/' + slug(x), text: x.name }),
-            h('span', { class: 'badge badge-' + x.status, text: x.status }),
-            h('p', { class: 'note', text: x.category + ' · ' + x.price })),
-          h('div', { class: 'row-actions' }, ...view, b));
+          h('div', { class: 'app-head' }, icon(x.name),
+            h('div', {},
+              h('a', { href: '/software/' + slug(x), text: x.name }),
+              h('span', { class: 'badge badge-' + x.status, text: x.status }),
+              h('p', { class: 'note', text: x.category + ' · ' + x.price }))),
+          h('div', { class: 'row-actions' }, ...view, ed, b));
       }) : [h('p', { class: 'note', text: 'No listings yet. Add your first one using the form.' })]));
     };
-    const f = $('#add');
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); say('Saving…');
-      try { await api('/api/listings', { method: 'POST', body: Object.fromEntries(new FormData(f)) }); f.reset(); say('Submitted for review. It goes live once approved.'); load(); }
-      catch (x) { say(x.message); }
+      try {
+        if (editId) {
+          await api('/api/listings?id=' + editId, { method: 'PATCH', body: Object.fromEntries(new FormData(f)) });
+          resetMode();
+          say('Listing updated.');
+        } else {
+          await api('/api/listings', { method: 'POST', body: Object.fromEntries(new FormData(f)) });
+          resetMode();
+          say('Submitted for review. It goes live once approved.');
+        }
+        load();
+      } catch (x) { say(x.message); }
     });
     load();
     const inbox = async () => {

@@ -3,6 +3,24 @@ import { read } from '../lib/auth.mjs';
 const CATS = ['Productivity', 'Finance', 'Marketing', 'Developer tools', 'HR & hiring', 'Design', 'Sales & CRM', 'Other'];
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 
+function parseListing(b = {}) {
+  const d = {
+    name: str(b.name, 80),
+    tagline: str(b.tagline, 140),
+    description: str(b.description, 3000),
+    category: str(b.category, 40),
+    price: str(b.price, 40),
+    url: str(b.website_url, 300)
+  };
+  if (d.name.length < 2 || d.tagline.length < 5 || d.description.length < 20 || !d.price || !CATS.includes(d.category)) {
+    return { error: 'Fill every field. The description needs at least 20 characters.' };
+  }
+  if (d.url && !/^https?:\/\//i.test(d.url)) {
+    return { error: 'Website must start with http:// or https://' };
+  }
+  return { data: d };
+}
+
 export default async function handler(req, res) {
   try {
     const s = read(req);
@@ -10,7 +28,10 @@ export default async function handler(req, res) {
       const { id, mine, q, category } = req.query;
       if (mine) {
         if (!s) return res.status(401).json({ error: 'Log in first.' });
-        const r = await pool.query('SELECT id,name,category,price,status FROM listings WHERE seller_id=$1 ORDER BY created_at DESC', [s.id]);
+        const r = await pool.query(
+          'SELECT id,name,tagline,description,category,price,website_url,status FROM listings WHERE seller_id=$1 ORDER BY created_at DESC',
+          [s.id]
+        );
         return res.json({ listings: r.rows });
       }
       if (id) {
@@ -33,16 +54,22 @@ export default async function handler(req, res) {
     if (!s) return res.status(401).json({ error: 'Log in first.' });
 
     if (req.method === 'POST') {
-      const b = req.body || {};
-      const d = { name: str(b.name, 80), tagline: str(b.tagline, 140), description: str(b.description, 3000),
-                  category: str(b.category, 40), price: str(b.price, 40), url: str(b.website_url, 300) };
-      if (d.name.length < 2 || d.tagline.length < 5 || d.description.length < 20 || !d.price || !CATS.includes(d.category))
-        return res.status(400).json({ error: 'Fill every field. The description needs at least 20 characters.' });
-      if (d.url && !/^https?:\/\//i.test(d.url)) return res.status(400).json({ error: 'Website must start with http:// or https://' });
+      const { data: d, error } = parseListing(req.body);
+      if (error) return res.status(400).json({ error });
       const r = await pool.query(
         'INSERT INTO listings (seller_id,name,tagline,description,category,price,website_url) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
         [s.id, d.name, d.tagline, d.description, d.category, d.price, d.url || null]);
       return res.status(201).json({ id: r.rows[0].id });
+    }
+    if (req.method === 'PATCH') {
+      const id = Number(req.query.id) || 0;
+      const { data: d, error } = parseListing(req.body);
+      if (error) return res.status(400).json({ error });
+      const r = await pool.query(
+        'UPDATE listings SET name=$1,tagline=$2,description=$3,category=$4,price=$5,website_url=$6 WHERE id=$7 AND seller_id=$8',
+        [d.name, d.tagline, d.description, d.category, d.price, d.url || null, id, s.id]);
+      if (!r.rowCount) return res.status(404).json({ error: 'Listing not found.' });
+      return res.json({ ok: true });
     }
     if (req.method === 'DELETE') {
       await pool.query('DELETE FROM listings WHERE id=$1 AND seller_id=$2', [Number(req.query.id) || 0, s.id]);

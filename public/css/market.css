@@ -53,6 +53,13 @@ body[data-page="dashboard"] main::before{display:none}
 .badge-pending{background:var(--signal);color:#14231f}
 .badge-rejected{background:transparent;color:var(--mute)}
 .row-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.app-head{display:flex;align-items:center;gap:14px}
+.app-icon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;font:700 1.05rem/1 var(--h);border:2px solid var(--line);letter-spacing:-.02em}
+.app-icon.lg{width:56px;height:56px;flex:0 0 56px;font-size:1.35rem;box-shadow:4px 4px 0 var(--line)}
+.ic-0{background:var(--signal);color:#14231f}
+.ic-1{background:var(--route);color:var(--paper)}
+.ic-2{background:var(--ink);color:var(--paper)}
+.ic-3{background:var(--paper);color:var(--ink)}
 @media(max-width:960px){
   .dash-grid{grid-template-columns:1fr}
   .dash-side{position:static}
