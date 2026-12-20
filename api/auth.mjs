@@ -6,7 +6,10 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const s = read(req);
-      return res.json({ seller: s ? { id: s.id, company: s.company } : null });
+      if (!s) return res.json({ seller: null });
+      const r = await pool.query('SELECT id, company FROM sellers WHERE id = $1', [s.id]);
+      if (!r.rows[0]) { clearCookie(res); return res.json({ seller: null }); }
+      return res.json({ seller: r.rows[0] });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
     const action = req.query.action, b = req.body || {};
@@ -30,6 +33,7 @@ export default async function handler(req, res) {
       const r = await pool.query('SELECT id,company,password_hash FROM sellers WHERE email=$1', [email]);
       const s = r.rows[0];
       if (!s || !verify(pw, s.password_hash)) return res.status(401).json({ error: 'Wrong email or password.' });
+      await pool.query('UPDATE sellers SET last_login_at = now() WHERE id = $1', [s.id]);
       setCookie(res, sign({ id: s.id, company: s.company }));
       return res.json({ ok: true });
     }

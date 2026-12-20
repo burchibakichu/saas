@@ -77,6 +77,28 @@ const pages = {
   },
   async admin(me) {
     if (!me) { location.href = '/login'; return; }
+    const loadUsers = async () => {
+      const d = await api('/api/admin?users=1');
+      $('#users').replaceChildren(...(d.users.length ? d.users.map((u) => {
+        const joined = 'Joined ' + new Date(u.created_at).toLocaleDateString();
+        const last = 'Last login ' + (u.last_login_at ? new Date(u.last_login_at).toLocaleDateString() : 'never');
+        const count = u.listing_count + ' listings';
+        const right = u.is_admin
+          ? h('strong', { text: 'Admin' })
+          : (() => {
+              const b = h('button', { class: 'btn small', type: 'button', text: 'Remove' });
+              b.onclick = async () => {
+                if (!confirm('Remove ' + u.company + ' and all of their listings and messages? This cannot be undone.')) return;
+                try { await api('/api/admin?user=' + u.id, { method: 'DELETE' }); load(); }
+                catch (e) { say(e.message); }
+              };
+              return b;
+            })();
+        return h('div', { class: 'row item' },
+          h('div', {}, h('h3', { text: u.company }), h('p', { text: u.email }), h('p', { class: 'note', text: joined + ' · ' + last + ' · ' + count })),
+          h('div', { class: 'meta' }, right));
+      }) : [h('p', { text: 'No users yet.' })]));
+    };
     const load = async () => {
       try {
         const d = await api('/api/admin');
@@ -85,6 +107,7 @@ const pages = {
           return h('div', { class: 'row item' }, h('div', {}, h('h3', { text: x.name }), h('p', { text: x.tagline }), h('p', { class: 'note', text: x.company + ' · ' + x.category + ' · ' + x.price }), h('p', { text: x.description })),
             h('div', { class: 'meta' }, act('approved', 'Approve'), act('rejected', 'Reject')));
         }) : [h('p', { text: 'Nothing waiting for review.' })]));
+        await loadUsers();
       } catch (e) { say(e.message); }
     };
     load();
